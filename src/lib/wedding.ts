@@ -176,7 +176,7 @@ export const TRAVEL: Record<Side, InfoCard> = {
   groom: {
     title: "Thông tin di chuyển về nhà trai",
     items: [
-      ["Thời gian đoàn di chuyển", "15:00 chiều ngày 12/12/2026"],
+      ["Thời gian đoàn di chuyển", "15:45 chiều ngày 12/12/2026"],
       ["Địa điểm đón khách", "11 A Cát Linh, Ô Chợ Dừa, Hà Nội"],
       ["Trưởng đoàn", "Updating"],
       ["Số điện thoại trưởng đoàn", "Updating", "phone"],
