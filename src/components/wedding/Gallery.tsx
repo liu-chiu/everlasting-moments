@@ -5,7 +5,17 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  LayoutGrid,
+  Minus,
+  Orbit,
+  Plus,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { GALLERY } from "@/lib/wedding";
 import { GALLERY_AUTOPLAY_MS, shouldAutoAdvance } from "@/lib/gallery-autoplay";
@@ -13,6 +23,14 @@ import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
 
 const VISIBLE_OFFSETS = [-3, -2, -1, 0, 1, 2, 3] as const;
+
+const VIEW_MODES = [
+  { id: "arc", label: "Vòm 3D", icon: Orbit },
+  { id: "grid", label: "Lưới ảnh", icon: LayoutGrid },
+  { id: "film", label: "Dải phim", icon: Film },
+] as const;
+
+type ViewMode = (typeof VIEW_MODES)[number]["id"];
 
 function wrapIndex(slot: number, total: number) {
   return ((slot % total) + total) % total;
@@ -26,6 +44,7 @@ function shortestDelta(fromIndex: number, toIndex: number, total: number) {
 
 export function Gallery() {
   const [open, setOpen] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>("arc");
   const [activeSlot, setActiveSlot] = useState(0);
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -38,6 +57,7 @@ export function Gallery() {
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLSpanElement | null>(null);
   const activeSlideRef = useRef<HTMLButtonElement | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const restoreAfterClose = useRef(false);
   const suppressClick = useRef(false);
   const dragState = useRef<{
@@ -50,6 +70,7 @@ export function Gallery() {
 
   const total = GALLERY.length;
   const currentIndex = wrapIndex(activeSlot, total);
+  const [showCollapse, setShowCollapse] = useState(false);
 
   const go = useCallback((delta: number) => {
     if (delta === 0) return;
@@ -57,6 +78,12 @@ export function Gallery() {
   }, []);
 
   const openPhoto = (i: number) => {
+    setOpen(i);
+  };
+
+  // Mở lightbox từ grid/film và đồng thời đặt album về đúng ảnh đang xem.
+  const openAndSyncPhoto = (i: number) => {
+    setActiveSlot((prev) => prev + shortestDelta(wrapIndex(prev, total), i, total));
     setOpen(i);
   };
 
@@ -117,15 +144,17 @@ export function Gallery() {
     return () => observer.disconnect();
   }, []);
 
-  const autoplayRunning = shouldAutoAdvance({
-    enabled: playing,
-    lightboxOpen: open !== null,
-    dragging: isDragging,
-    hovered,
-    focused,
-    pageHidden,
-    inView,
-  });
+  const autoplayRunning =
+    viewMode === "arc" &&
+    shouldAutoAdvance({
+      enabled: playing,
+      lightboxOpen: open !== null,
+      dragging: isDragging,
+      hovered,
+      focused,
+      pageHidden,
+      inView,
+    });
 
   // One timer per photo: the gold bar fills as the seconds run out, then the
   // album slides on. Writing the bar straight to the DOM keeps the loop free of
@@ -214,6 +243,22 @@ export function Gallery() {
 
   const dragProgress = isDragging ? dragOffset / getStepPx() : 0;
 
+  // Khi cuộn lưới ảnh đến gần cuối (hình cuối xuất hiện) thì hiện nút Thu gọn.
+  const handleGridScroll = useCallback(() => {
+    const node = gridRef.current;
+    if (!node) return;
+    const { scrollTop, scrollHeight, clientHeight } = node;
+    setShowCollapse(scrollTop + clientHeight >= scrollHeight - 40);
+  }, []);
+
+  const collapseGrid = useCallback(() => {
+    const node = gridRef.current;
+    if (node) {
+      node.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    setShowCollapse(false);
+  }, []);
+
   return (
     <section id="gallery" className="paper-grain relative overflow-hidden py-24 sm:py-32">
       <div className="px-4 sm:px-6">
@@ -223,109 +268,96 @@ export function Gallery() {
       </div>
 
       <Reveal className="mt-10 sm:mt-14">
-        <div
-          ref={sliderRef}
-          role="region"
-          aria-roledescription="carousel"
-          aria-label="Album ảnh cưới"
-          className="gallery-slider"
-          onPointerEnter={(e) => {
-            if (e.pointerType === "mouse") setHovered(true);
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType === "mouse") setHovered(false);
-          }}
-          onFocus={() => setFocused(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
-          }}
-        >
+        <div role="tablist" aria-label="Kiểu xem album ảnh" className="view-switcher">
+          {VIEW_MODES.map((mode) => {
+            const Icon = mode.icon;
+            const selected = viewMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-label={`Kiểu xem: ${mode.label}`}
+                onClick={() => setViewMode(mode.id)}
+                className="view-switcher__btn"
+                data-active={selected ? "true" : undefined}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                <span>{mode.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {viewMode === "grid" && (
           <div
-            ref={trackRef}
-            className={`gallery-track${isDragging ? " is-grabbing" : ""}`}
-            data-dragging={isDragging ? "true" : undefined}
-            tabIndex={0}
-            onPointerDown={onTrackPointerDown}
-            onPointerMove={onTrackPointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowRight") {
-                e.preventDefault();
-                go(1);
-              }
-              if (e.key === "ArrowLeft") {
-                e.preventDefault();
-                go(-1);
-              }
-            }}
-            aria-label="Danh sách ảnh cưới, dùng phím trái phải để chuyển ảnh"
+            ref={gridRef}
+            onScroll={handleGridScroll}
+            role="region"
+            aria-label="Album ảnh cưới — lưới ảnh"
+            className="gallery-grid"
           >
-            {VISIBLE_OFFSETS.map((offset) => {
-              const slot = activeSlot + offset;
-              const photoIndex = wrapIndex(slot, total);
-              const photo = GALLERY[photoIndex];
-              if (!photo) return null;
+            {GALLERY.map((photo, i) => (
+              <button
+                key={photo.id}
+                type="button"
+                aria-label={`Xem ảnh ${i + 1} trên ${total}`}
+                aria-current={i === currentIndex ? "true" : undefined}
+                className="gallery-grid__item"
+                style={{ aspectRatio: photo.landscape ? "4 / 3" : "3 / 4" }}
+                onClick={() => openAndSyncPhoto(i)}
+              >
+                <img
+                  src={photo.thumb}
+                  alt={photo.alt}
+                  loading="lazy"
+                  decoding="async"
+                  width={photo.landscape ? 640 : 426}
+                  height={photo.landscape ? 426 : 640}
+                  draggable={false}
+                  onLoad={(e) => {
+                    e.currentTarget.dataset["loaded"] = "true";
+                  }}
+                />
+              </button>
+            ))}
+            {showCollapse && (
+              <button
+                type="button"
+                onClick={collapseGrid}
+                aria-label="Thu gọn gallery về đầu"
+                className="gallery-collapse-btn"
+              >
+                <RotateCcw className="size-4" /> Thu gọn
+              </button>
+            )}
+          </div>
+        )}
 
-              const eff = offset + dragProgress;
-              const absEff = Math.abs(eff);
-              const state = absEff < 0.45 ? "active" : absEff < 1.55 ? "near" : "far";
-              const aspect = photo.landscape ? "4 / 3" : "3 / 4";
-              const scale = Math.max(0.68, 1 - absEff * 0.13);
-              const rotY = Math.max(-34, Math.min(34, eff * -21));
-              const rotZ = Math.max(-6, Math.min(6, eff * 2.2));
-              const arcY = Math.pow(absEff, 1.55) * 14;
-              const opacity = absEff >= 2.55 ? 0 : Math.max(0, 1 - absEff * 0.34);
-              const zIndex = 10 - Math.round(absEff * 2);
-
-              return (
+        {viewMode === "film" && (
+          <div
+            role="region"
+            aria-label="Album ảnh cưới — dải phim"
+            className="gallery-film"
+            tabIndex={0}
+          >
+            <div className="gallery-film-track">
+              {GALLERY.map((photo, i) => (
                 <button
-                  key={slot}
-                  ref={(node) => {
-                    if (offset === 0) activeSlideRef.current = node;
-                  }}
+                  key={photo.id}
                   type="button"
-                  aria-roledescription="slide"
-                  aria-label={
-                    offset === 0
-                      ? `Xem ảnh ${photoIndex + 1} trên ${total}`
-                      : `Chuyển tới ảnh ${photoIndex + 1} trên ${total}`
-                  }
-                  aria-current={offset === 0 ? "true" : undefined}
-                  tabIndex={offset === 0 ? 0 : -1}
-                  onClick={() => {
-                    if (suppressClick.current) {
-                      suppressClick.current = false;
-                      return;
-                    }
-                    if (offset === 0) {
-                      openPhoto(photoIndex);
-                    } else {
-                      go(offset);
-                    }
-                  }}
-                  className="photo"
-                  data-state={state}
-                  style={{
-                    zIndex,
-                    pointerEvents: absEff > 2.2 ? "none" : "auto",
-                    ["--eff" as string]: eff,
-                    ["--abs-eff" as string]: absEff,
-                    ["--slide-scale" as string]: scale,
-                    ["--slide-roty" as string]: `${rotY}deg`,
-                    ["--slide-rotz" as string]: `${rotZ}deg`,
-                    ["--slide-y" as string]: `${arcY}px`,
-                    ["--slide-opacity" as string]: opacity,
-                    ["--slide-aspect" as string]: aspect,
-                  }}
+                  aria-label={`Xem ảnh ${i + 1} trên ${total}`}
+                  aria-current={i === currentIndex ? "true" : undefined}
+                  className="gallery-film__frame"
+                  data-current={i === currentIndex ? "true" : undefined}
+                  style={{ aspectRatio: photo.landscape ? "4 / 3" : "3 / 4" }}
+                  onClick={() => openAndSyncPhoto(i)}
                 >
                   <img
-                    ref={(img) => {
-                      if (img?.complete) img.dataset["loaded"] = "true";
-                    }}
                     src={photo.thumb}
                     alt={photo.alt}
-                    loading={Math.abs(offset) <= 2 ? "eager" : "lazy"}
+                    loading="lazy"
                     decoding="async"
                     width={photo.landscape ? 640 : 426}
                     height={photo.landscape ? 426 : 640}
@@ -334,37 +366,187 @@ export function Gallery() {
                       e.currentTarget.dataset["loaded"] = "true";
                     }}
                   />
+                  <span aria-hidden="true" className="gallery-film__num">
+                    {i + 1}
+                  </span>
                 </button>
-              );
-            })}
+              ))}
+              {/* Phép sao chép để cuộn liền mượt vô hạn */}
+              {GALLERY.map((photo, i) => (
+                <button
+                  key={`film-dup-${photo.id}`}
+                  type="button"
+                  aria-label={`Xem ảnh ${i + 1} trên ${total}`}
+                  aria-current={i === currentIndex ? "true" : undefined}
+                  className="gallery-film__frame"
+                  style={{ aspectRatio: photo.landscape ? "4 / 3" : "3 / 4" }}
+                  onClick={() => openAndSyncPhoto(i)}
+                >
+                  <img
+                    src={photo.thumb}
+                    alt={photo.alt}
+                    loading="lazy"
+                    decoding="async"
+                    width={photo.landscape ? 640 : 426}
+                    height={photo.landscape ? 426 : 640}
+                    draggable={false}
+                    onLoad={(e) => {
+                      e.currentTarget.dataset["loaded"] = "true";
+                    }}
+                  />
+                  <span aria-hidden="true" className="gallery-film__num">
+                    {i + 1}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
+        )}
 
-          <div className="gallery-progress" aria-hidden="true">
-            <span ref={progressBarRef} className="gallery-progress__fill" />
-          </div>
+        {viewMode === "arc" && (
+          <div
+            ref={sliderRef}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Album ảnh cưới"
+            className="gallery-slider"
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") setHovered(true);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === "mouse") setHovered(false);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+            }}
+          >
+            <div
+              ref={trackRef}
+              className={`gallery-track${isDragging ? " is-grabbing" : ""}`}
+              data-dragging={isDragging ? "true" : undefined}
+              tabIndex={0}
+              onPointerDown={onTrackPointerDown}
+              onPointerMove={onTrackPointerMove}
+              onPointerUp={finishDrag}
+              onPointerCancel={finishDrag}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  go(1);
+                }
+                if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  go(-1);
+                }
+              }}
+              aria-label="Danh sách ảnh cưới, dùng phím trái phải để chuyển ảnh"
+            >
+              {VISIBLE_OFFSETS.map((offset) => {
+                const slot = activeSlot + offset;
+                const photoIndex = wrapIndex(slot, total);
+                const photo = GALLERY[photoIndex];
+                if (!photo) return null;
 
-          <div className="gallery-controls">
-            <button
-              type="button"
-              onClick={() => go(-1)}
-              aria-label="Ảnh trước trong album"
-              className="gallery-arrow"
-            >
-              <ChevronLeft className="size-5" aria-hidden="true" />
-            </button>
-            <span aria-live="polite" className="gallery-counter">
-              {currentIndex + 1} / {total}
-            </span>
-            <button
-              type="button"
-              onClick={() => go(1)}
-              aria-label="Ảnh tiếp theo trong album"
-              className="gallery-arrow"
-            >
-              <ChevronRight className="size-5" aria-hidden="true" />
-            </button>
+                const eff = offset + dragProgress;
+                const absEff = Math.abs(eff);
+                const state = absEff < 0.45 ? "active" : absEff < 1.55 ? "near" : "far";
+                const aspect = photo.landscape ? "4 / 3" : "3 / 4";
+                const scale = Math.max(0.68, 1 - absEff * 0.13);
+                const rotY = Math.max(-34, Math.min(34, eff * -21));
+                const rotZ = Math.max(-6, Math.min(6, eff * 2.2));
+                const arcY = Math.pow(absEff, 1.55) * 14;
+                const opacity = absEff >= 2.55 ? 0 : Math.max(0, 1 - absEff * 0.34);
+                const zIndex = 10 - Math.round(absEff * 2);
+
+                return (
+                  <button
+                    key={slot}
+                    ref={(node) => {
+                      if (offset === 0) activeSlideRef.current = node;
+                    }}
+                    type="button"
+                    aria-roledescription="slide"
+                    aria-label={
+                      offset === 0
+                        ? `Xem ảnh ${photoIndex + 1} trên ${total}`
+                        : `Chuyển tới ảnh ${photoIndex + 1} trên ${total}`
+                    }
+                    aria-current={offset === 0 ? "true" : undefined}
+                    tabIndex={offset === 0 ? 0 : -1}
+                    onClick={() => {
+                      if (suppressClick.current) {
+                        suppressClick.current = false;
+                        return;
+                      }
+                      if (offset === 0) {
+                        openPhoto(photoIndex);
+                      } else {
+                        go(offset);
+                      }
+                    }}
+                    className="photo"
+                    data-state={state}
+                    style={{
+                      zIndex,
+                      pointerEvents: absEff > 2.2 ? "none" : "auto",
+                      ["--eff" as string]: eff,
+                      ["--abs-eff" as string]: absEff,
+                      ["--slide-scale" as string]: scale,
+                      ["--slide-roty" as string]: `${rotY}deg`,
+                      ["--slide-rotz" as string]: `${rotZ}deg`,
+                      ["--slide-y" as string]: `${arcY}px`,
+                      ["--slide-opacity" as string]: opacity,
+                      ["--slide-aspect" as string]: aspect,
+                    }}
+                  >
+                    <img
+                      ref={(img) => {
+                        if (img?.complete) img.dataset["loaded"] = "true";
+                      }}
+                      src={photo.thumb}
+                      alt={photo.alt}
+                      loading={Math.abs(offset) <= 2 ? "eager" : "lazy"}
+                      decoding="async"
+                      width={photo.landscape ? 640 : 426}
+                      height={photo.landscape ? 426 : 640}
+                      draggable={false}
+                      onLoad={(e) => {
+                        e.currentTarget.dataset["loaded"] = "true";
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="gallery-progress" aria-hidden="true">
+              <span ref={progressBarRef} className="gallery-progress__fill" />
+            </div>
+
+            <div className="gallery-controls">
+              <button
+                type="button"
+                onClick={() => go(-1)}
+                aria-label="Ảnh trước trong album"
+                className="gallery-arrow"
+              >
+                <ChevronLeft className="size-5" aria-hidden="true" />
+              </button>
+              <span aria-live="polite" className="gallery-counter">
+                {currentIndex + 1} / {total}
+              </span>
+              <button
+                type="button"
+                onClick={() => go(1)}
+                aria-label="Ảnh tiếp theo trong album"
+                className="gallery-arrow"
+              >
+                <ChevronRight className="size-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </Reveal>
 
       {open !== null && (
