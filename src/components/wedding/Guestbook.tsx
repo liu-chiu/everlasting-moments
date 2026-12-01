@@ -1,7 +1,19 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Heart, MessagesSquare, Quote, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { COUPLE_SHORT_LABEL } from "@/lib/wedding";
 import type { Wish } from "@/lib/wedding-api";
+import {
+  REACTION_OPTIONS,
+  applyOptimisticToggle,
+  applyServerReaction,
+  buildReactionSummaryMap,
+  getOrCreateVisitorId,
+  wishKeyFor,
+  type ReactionId,
+  type ReactionSummaryMap,
+} from "@/lib/wish-reactions";
 import { SectionHeading } from "./SectionHeading";
 import { WeddingDialog } from "./WeddingDialog";
 
@@ -35,11 +47,73 @@ const SAMPLE: Wish[] = [
 
 export function Guestbook({ wishes, loading }: { wishes: Wish[]; loading: boolean }) {
   const [showAll, setShowAll] = useState(false);
+  const [reactions, setReactions] = useState<ReactionSummaryMap>({});
+  const [poppingKey, setPoppingKey] = useState<string | null>(null);
+  const visitorIdRef = useRef<string | null>(null);
+  const pendingRef = useRef<Set<string>>(new Set());
   const list = wishes.length ? wishes : SAMPLE;
+
+  useEffect(() => {
+    const visitorId = getOrCreateVisitorId();
+    visitorIdRef.current = visitorId;
+    let cancelled = false;
+
+    supabase
+      .rpc("get_wish_reaction_summary", { p_visitor_id: visitorId })
+      .then(({ data, error }) => {
+        if (cancelled || error || !data) return;
+        setReactions(buildReactionSummaryMap(data));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleToggleReaction = useCallback(async (wishKey: string, emoji: ReactionId) => {
+    const requestKey = `${wishKey}:${emoji}`;
+    if (pendingRef.current.has(requestKey)) return;
+    pendingRef.current.add(requestKey);
+
+    const visitorId = visitorIdRef.current ?? getOrCreateVisitorId();
+    visitorIdRef.current = visitorId;
+
+    setPoppingKey(requestKey);
+    window.setTimeout(() => {
+      setPoppingKey((current) => (current === requestKey ? null : current));
+    }, 320);
+
+    let previous: ReactionSummaryMap | null = null;
+    setReactions((current) => {
+      previous = current;
+      return applyOptimisticToggle(current, wishKey, emoji);
+    });
+
+    try {
+      const { data, error } = await supabase.rpc("toggle_wish_reaction", {
+        p_wish_key: wishKey,
+        p_emoji: emoji,
+        p_visitor_id: visitorId,
+      });
+      if (error) throw error;
+      const row = data?.[0];
+      if (row) {
+        setReactions((current) =>
+          applyServerReaction(current, wishKey, emoji, row.reacted, Number(row.reaction_count)),
+        );
+      }
+    } catch {
+      if (previous) setReactions(previous);
+      toast.error("Không thể lưu cảm xúc lúc này, bạn thử lại nhé.");
+    } finally {
+      pendingRef.current.delete(requestKey);
+    }
+  }, []);
 
   // Ensure COUPLE_WISH is included if backend doesn't return it
   const hasCoupleWish = list.some((w) => isCoupleWishName(w.name));
   const allWishes = hasCoupleWish ? list : [COUPLE_WISH, ...list];
+  const featuredCoupleKey = wishKeyFor(COUPLE_WISH);
 
   const rows =
     allWishes.length > 6
@@ -77,7 +151,14 @@ export function Guestbook({ wishes, loading }: { wishes: Wish[]; loading: boolea
               “{COUPLE_WISH.wish}”
             </blockquote>
 
-            <div className="mt-6 flex items-center justify-end gap-3 border-t border-gold/25 bg-gradient-to-r from-transparent via-gold/5 to-transparent pt-4">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gold/25 bg-gradient-to-r from-transparent via-gold/5 to-transparent pt-4">
+              <ReactionBar
+                wishKey={featuredCoupleKey}
+                entries={reactions[featuredCoupleKey]}
+                poppingKey={poppingKey}
+                onToggle={handleToggleReaction}
+                tone="dark"
+              />
               <div className="text-right">
                 <p className="text-balance font-signature text-[clamp(1.35rem,6vw,1.875rem)] leading-[1.4] text-gold drop-shadow-[0_0_12px_oklch(0.79_0.13_78/40%)]">
                   {COUPLE_WISH.name}
@@ -104,7 +185,7 @@ export function Guestbook({ wishes, loading }: { wishes: Wish[]; loading: boolea
                 <div
                   className={
                     loop
-                      ? "flex w-max animate-marquee gap-5 group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+                      ? "flex w-max animate-marquee gap-5 group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused] motion-reduce:animate-none"
                       : "flex justify-center gap-5 px-1"
                   }
                   style={
@@ -116,13 +197,20 @@ export function Guestbook({ wishes, loading }: { wishes: Wish[]; loading: boolea
                       : undefined
                   }
                 >
-                  {items.map((wish, index) => (
-                    <WishCard
-                      key={`${wish.id ?? wish.name}-${index}`}
-                      wish={wish}
-                      hidden={loop && index >= row.length}
-                    />
-                  ))}
+                  {items.map((wish, index) => {
+                    const key = wishKeyFor(wish);
+                    return (
+                      <WishCard
+                        key={`${wish.id ?? wish.name}-${index}`}
+                        wish={wish}
+                        wishKey={key}
+                        entries={reactions[key]}
+                        poppingKey={poppingKey}
+                        onToggle={handleToggleReaction}
+                        hidden={loop && index >= row.length}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -155,9 +243,20 @@ export function Guestbook({ wishes, loading }: { wishes: Wish[]; loading: boolea
         className="sm:w-[min(92vw,52rem)]"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          {allWishes.map((wish, index) => (
-            <WishCard key={`${wish.id ?? wish.name}-all-${index}`} wish={wish} full />
-          ))}
+          {allWishes.map((wish, index) => {
+            const key = wishKeyFor(wish);
+            return (
+              <WishCard
+                key={`${wish.id ?? wish.name}-all-${index}`}
+                wish={wish}
+                wishKey={key}
+                entries={reactions[key]}
+                poppingKey={poppingKey}
+                onToggle={handleToggleReaction}
+                full
+              />
+            );
+          })}
         </div>
       </WeddingDialog>
     </section>
@@ -166,10 +265,18 @@ export function Guestbook({ wishes, loading }: { wishes: Wish[]; loading: boolea
 
 function WishCard({
   wish,
+  wishKey,
+  entries,
+  poppingKey,
+  onToggle,
   hidden = false,
   full = false,
 }: {
   wish: Wish;
+  wishKey: string;
+  entries: ReactionSummaryMap[string] | undefined;
+  poppingKey: string | null;
+  onToggle: (wishKey: string, emoji: ReactionId) => void;
   hidden?: boolean;
   full?: boolean;
 }) {
@@ -204,6 +311,15 @@ function WishCard({
           </span>
           <Heart className="size-4 shrink-0 fill-gold/20 text-gold/60" />
         </figcaption>
+        <ReactionBar
+          wishKey={wishKey}
+          entries={entries}
+          poppingKey={poppingKey}
+          onToggle={onToggle}
+          tone="dark"
+          hidden={hidden}
+          className="mt-3"
+        />
       </figure>
     );
   }
@@ -233,6 +349,69 @@ function WishCard({
         </span>
         <span className="min-w-0 break-words text-sm font-medium text-wax">{wish.name}</span>
       </figcaption>
+      <ReactionBar
+        wishKey={wishKey}
+        entries={entries}
+        poppingKey={poppingKey}
+        onToggle={onToggle}
+        tone="light"
+        hidden={hidden}
+        className="mt-3"
+      />
     </figure>
+  );
+}
+
+function ReactionBar({
+  wishKey,
+  entries,
+  poppingKey,
+  onToggle,
+  tone,
+  hidden = false,
+  className = "",
+}: {
+  wishKey: string;
+  entries: ReactionSummaryMap[string] | undefined;
+  poppingKey: string | null;
+  onToggle: (wishKey: string, emoji: ReactionId) => void;
+  tone: "light" | "dark";
+  hidden?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-center gap-1.5 ${className}`} role="group" aria-label="Thả cảm xúc cho lời chúc">
+      {REACTION_OPTIONS.map((option) => {
+        const entry = entries?.[option.id];
+        const count = entry?.count ?? 0;
+        const reacted = entry?.reacted ?? false;
+        const isPopping = poppingKey === `${wishKey}:${option.id}`;
+        const activeClass =
+          tone === "dark"
+            ? "border-gold/60 bg-gold/25 text-gold"
+            : "border-gold/60 bg-gold/15 text-wax";
+        const idleClass =
+          tone === "dark"
+            ? "border-gold/25 bg-night/40 text-gold-soft/80 hover:border-gold/50 hover:bg-gold/15 hover:text-gold"
+            : "border-border/80 bg-background/70 text-muted-foreground hover:border-gold/40 hover:bg-gold/10 hover:text-foreground";
+
+        return (
+          <button
+            key={option.id}
+            type="button"
+            {...(hidden ? { tabIndex: -1 } : {})}
+            aria-pressed={reacted}
+            aria-label={`${option.label}${count > 0 ? ` (${count})` : ""}`}
+            onClick={() => onToggle(wishKey, option.id)}
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition active:scale-95 ${reacted ? activeClass : idleClass}`}
+          >
+            <span aria-hidden className={`leading-none transition-transform duration-200 ${isPopping ? "scale-125" : "scale-100"}`}>
+              {option.emoji}
+            </span>
+            {count > 0 && <span className="tabular-nums font-medium">{count}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }

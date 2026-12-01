@@ -14,13 +14,52 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      wish_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          visitor_id: string
+          wish_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emoji: string
+          id?: string
+          visitor_id: string
+          wish_key: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          visitor_id?: string
+          wish_key?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_wish_reaction_summary: {
+        Args: { p_visitor_id?: string }
+        Returns: {
+          emoji: string
+          reacted_by_me: boolean
+          reaction_count: number
+          wish_key: string
+        }[]
+      }
+      toggle_wish_reaction: {
+        Args: { p_emoji: string; p_visitor_id: string; p_wish_key: string }
+        Returns: {
+          reacted: boolean
+          reaction_count: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
