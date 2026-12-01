@@ -166,12 +166,13 @@ export const TRAVEL: Record<Side, InfoCard> = {
     title: "Thông tin di chuyển về nhà gái",
     items: [
       ["Thời gian đoàn di chuyển", "7:00 sáng ngày 12/12/2026"],
-      ["Địa điểm đón khách", "Ngõ 36 Giang Văn Minh, Phường Kim Mã, Hà Nội"],
+      ["Địa điểm đón khách", "Capital Building, Ngõ 36 Giang Văn Minh, Phường Kim Mã, Hà Nội"],
       ["Biển số xe", "Updating"],
       ["Trưởng đoàn", "Updating"],
       ["Số điện thoại trưởng đoàn", "Updating", "phone"],
       ["Cô dâu", COUPLE.bride.display],
       ["Số điện thoại cô dâu", "0325022345", "phone"],
+      ["Note", "Anh chị em có thể gửi xe tại Tòa nhà Capital Building, sau đó xe sẽ đón tại chân tòa nhà."],
     ],
   },
   groom: {
@@ -184,6 +185,7 @@ export const TRAVEL: Record<Side, InfoCard> = {
       ["Số điện thoại trưởng đoàn", "Updating", "phone"],
       ["Chú rể", COUPLE.groom.display],
       ["Số điện thoại chú rể", "0376147556", "phone"],
+      ["Note", "Anh chị em có thể gửi xe tại Văn Miếu Quốc Tử Giám, sau đó đi bộ 3 phút đến điểm đón xe."],
     ],
   },
 };
