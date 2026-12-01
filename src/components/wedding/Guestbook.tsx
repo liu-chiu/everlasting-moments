@@ -288,8 +288,8 @@ function WishCard({
         aria-hidden={hidden}
         className={
           full
-            ? "relative rounded-3xl bg-gradient-to-br from-night via-dusk to-night p-5 text-night-foreground ring-2 ring-gold/40 shadow-soft"
-            : "relative w-[18rem] shrink-0 rounded-3xl bg-gradient-to-br from-night via-dusk to-night p-6 text-night-foreground shadow-card ring-2 ring-gold/40 sm:w-[22rem]"
+            ? "relative flex flex-col rounded-3xl bg-gradient-to-br from-night via-dusk to-night p-5 text-night-foreground ring-2 ring-gold/40 shadow-soft"
+            : "relative flex w-[18rem] shrink-0 flex-col rounded-3xl bg-gradient-to-br from-night via-dusk to-night p-6 text-night-foreground shadow-card ring-2 ring-gold/40 sm:w-[22rem]"
         }
       >
         <Sparkles className="absolute right-5 top-5 size-6 text-gold/60" />
@@ -305,12 +305,6 @@ function WishCard({
         >
           “{wish.wish}”
         </blockquote>
-        <figcaption className="mt-4 flex items-center justify-between gap-3 border-t border-gold/20 pt-4">
-          <span className="min-w-0 text-balance font-signature text-[clamp(1.15rem,5vw,1.5rem)] leading-[1.35] text-gold">
-            {COUPLE_WISH.name}
-          </span>
-          <Heart className="size-4 shrink-0 fill-gold/20 text-gold/60" />
-        </figcaption>
         <ReactionBar
           wishKey={wishKey}
           entries={entries}
@@ -318,8 +312,14 @@ function WishCard({
           onToggle={onToggle}
           tone="dark"
           hidden={hidden}
-          className="mt-3"
+          className="mt-auto pt-4"
         />
+        <figcaption className="mt-3 flex items-center justify-end gap-2 border-t border-gold/20 pt-3">
+          <span className="min-w-0 text-balance text-right font-signature text-[clamp(1.15rem,5vw,1.5rem)] leading-[1.35] text-gold">
+            {COUPLE_WISH.name}
+          </span>
+          <Heart className="size-4 shrink-0 fill-gold/20 text-gold/60" />
+        </figcaption>
       </figure>
     );
   }
@@ -329,8 +329,8 @@ function WishCard({
       aria-hidden={hidden}
       className={
         full
-          ? "relative rounded-3xl bg-card p-5 shadow-soft ring-1 ring-border"
-          : "relative w-[18rem] shrink-0 rounded-3xl bg-card p-6 shadow-soft ring-1 ring-border sm:w-[22rem]"
+          ? "relative flex flex-col rounded-3xl bg-card p-5 shadow-soft ring-1 ring-border"
+          : "relative flex w-[18rem] shrink-0 flex-col rounded-3xl bg-card p-6 shadow-soft ring-1 ring-border sm:w-[22rem]"
       }
     >
       <Quote className="absolute right-5 top-5 size-7 text-gold/30" />
@@ -343,12 +343,6 @@ function WishCard({
       >
         {wish.wish}
       </blockquote>
-      <figcaption className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sunset font-serif text-base text-primary-foreground">
-          {wish.name.trim().split(" ").pop()?.charAt(0).toUpperCase() || "L"}
-        </span>
-        <span className="min-w-0 break-words text-sm font-medium text-wax">{wish.name}</span>
-      </figcaption>
       <ReactionBar
         wishKey={wishKey}
         entries={entries}
@@ -356,8 +350,16 @@ function WishCard({
         onToggle={onToggle}
         tone="light"
         hidden={hidden}
-        className="mt-3"
+        className="mt-auto pt-4"
       />
+      <figcaption className="mt-3 flex items-center justify-end gap-2.5 border-t border-border pt-3">
+        <span className="min-w-0 break-words text-right font-signature text-[clamp(1.15rem,5vw,1.5rem)] leading-[1.35] text-wax">
+          {wish.name}
+        </span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sunset font-serif text-sm text-primary-foreground">
+          {wish.name.trim().split(" ").pop()?.charAt(0).toUpperCase() || "L"}
+        </span>
+      </figcaption>
     </figure>
   );
 }
