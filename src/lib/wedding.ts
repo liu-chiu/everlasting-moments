@@ -185,7 +185,7 @@ export const TRAVEL: Record<Side, InfoCard> = {
       ["Số điện thoại trưởng đoàn", "Updating", "phone"],
       ["Chú rể", COUPLE.groom.display],
       ["Số điện thoại chú rể", "0376147556", "phone"],
-      ["Note", "Anh chị em có thể gửi xe tại Văn Miếu Quốc Tử Giám, sau đó đi bộ 3 phút đến điểm đón xe."],
+      ["Note", "Anh chị em có thể gửi xe tại Văn Miếu Quốc Tử Giám, sau đó đi bộ 3 phút đến điểm đón."],
     ],
   },
 };
