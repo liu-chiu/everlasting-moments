@@ -2,7 +2,7 @@
  * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
  * Keep every @import in this top block. Remote fonts load via <link> in src/routes/__root.tsx.
  */
-@import "tailwindcss" source(none);
+@import "tailwindcss";
 @source "../src";
 @import "tw-animate-css";
 
@@ -768,7 +768,7 @@
   .gallery-film-track {
     display: flex;
     gap: 0.9rem;
-    animation: filmScroll 30s linear infinite;
+    animation: filmScroll 45s linear infinite;
   }
   @keyframes filmScroll {
     from {

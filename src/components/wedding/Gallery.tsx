@@ -57,7 +57,6 @@ export function Gallery() {
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLSpanElement | null>(null);
   const activeSlideRef = useRef<HTMLButtonElement | null>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
   const restoreAfterClose = useRef(false);
   const suppressClick = useRef(false);
   const dragState = useRef<{
@@ -243,19 +242,24 @@ export function Gallery() {
 
   const dragProgress = isDragging ? dragOffset / getStepPx() : 0;
 
-  // Khi cuộn lưới ảnh đến gần cuối (hình cuối xuất hiện) thì hiện nút Thu gọn.
-  const handleGridScroll = useCallback(() => {
-    const node = gridRef.current;
-    if (!node) return;
-    const { scrollTop, scrollHeight, clientHeight } = node;
-    setShowCollapse(scrollTop + clientHeight >= scrollHeight - 40);
-  }, []);
+  // Khi lướt trang trong chế độ lưới ảnh đến gần cuối thì hiện nút Thu gọn.
+  useEffect(() => {
+    if (viewMode !== "grid") {
+      setShowCollapse(false);
+      return;
+    }
+    const onScroll = () => {
+      const nearBottom =
+        window.scrollY + window.innerHeight >= document.body.scrollHeight - 100;
+      setShowCollapse(nearBottom);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [viewMode]);
 
   const collapseGrid = useCallback(() => {
-    const node = gridRef.current;
-    if (node) {
-      node.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setShowCollapse(false);
   }, []);
 
@@ -292,8 +296,6 @@ export function Gallery() {
 
         {viewMode === "grid" && (
           <div
-            ref={gridRef}
-            onScroll={handleGridScroll}
             role="region"
             aria-label="Album ảnh cưới — lưới ảnh"
             className="gallery-grid"
