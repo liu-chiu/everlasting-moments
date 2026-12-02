@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
   ChevronLeft,
@@ -242,6 +243,87 @@ export function Gallery() {
 
   const dragProgress = isDragging ? dragOffset / getStepPx() : 0;
 
+  // Dải phim: cuộn tự do bằng chuột (kéo) hoặc tay (chạm). Trong lúc khách
+  // chủ động cuộn thì tạm dừng animation vô hạn, xong ngồi im 3s mới chạy lại.
+  const filmRef = useRef<HTMLDivElement | null>(null);
+  const filmDrag = useRef<{
+    id: number;
+    startX: number;
+    startScroll: number;
+    moved: boolean;
+  } | null>(null);
+  const filmResume = useRef<number | null>(null);
+  const [filmPaused, setFilmPaused] = useState(false);
+  const [filmManual, setFilmManual] = useState(false);
+
+  const filmResumeLater = useCallback(() => {
+    if (filmResume.current) window.clearTimeout(filmResume.current);
+    filmResume.current = window.setTimeout(() => {
+      filmResume.current = null;
+      setFilmManual(false);
+    }, 3000);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (filmResume.current) window.clearTimeout(filmResume.current);
+    },
+    [],
+  );
+
+  const filmPause = useCallback(() => {
+    setFilmPaused(true);
+    setFilmManual(true);
+    if (filmResume.current) window.clearTimeout(filmResume.current);
+  }, []);
+
+  const onFilmPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const node = filmRef.current;
+    if (!node) return;
+    filmDrag.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startScroll: node.scrollLeft,
+      moved: false,
+    };
+    filmPause();
+  };
+
+  const onFilmPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = filmDrag.current;
+    const node = filmRef.current;
+    if (!drag || !node || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      node.setPointerCapture(e.pointerId);
+    }
+    node.scrollLeft = drag.startScroll - dx;
+  };
+
+  const finishFilmDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = filmDrag.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    filmDrag.current = null;
+    if (drag.moved) suppressClick.current = true;
+    setFilmPaused(false);
+    filmResumeLater();
+  };
+
+  const onFilmWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+    const node = filmRef.current;
+    if (!node || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const before = node.scrollLeft;
+    node.scrollLeft = before + e.deltaY;
+    if (node.scrollLeft !== before) {
+      e.preventDefault();
+      filmPause();
+      filmResumeLater();
+    }
+  };
+
   // Khi lướt trang trong chế độ lưới ảnh đến gần cuối thì hiện nút Thu gọn.
   useEffect(() => {
     if (viewMode !== "grid") {
@@ -249,8 +331,7 @@ export function Gallery() {
       return;
     }
     const onScroll = () => {
-      const nearBottom =
-        window.scrollY + window.innerHeight >= document.body.scrollHeight - 100;
+      const nearBottom = window.scrollY + window.innerHeight >= document.body.scrollHeight - 100;
       setShowCollapse(nearBottom);
     };
     onScroll();
@@ -295,11 +376,7 @@ export function Gallery() {
         </div>
 
         {viewMode === "grid" && (
-          <div
-            role="region"
-            aria-label="Album ảnh cưới — lưới ảnh"
-            className="gallery-grid"
-          >
+          <div role="region" aria-label="Album ảnh cưới — lưới ảnh" className="gallery-grid">
             {GALLERY.map((photo, i) => (
               <button
                 key={photo.id}
@@ -339,10 +416,29 @@ export function Gallery() {
 
         {viewMode === "film" && (
           <div
+            ref={filmRef}
             role="region"
             aria-label="Album ảnh cưới — dải phim"
-            className="gallery-film"
+            className={`gallery-film${filmPaused ? " is-grabbing" : ""}`}
+            data-paused={filmPaused ? "true" : undefined}
+            data-manual={filmManual ? "true" : undefined}
             tabIndex={0}
+            onPointerDown={onFilmPointerDown}
+            onPointerMove={onFilmPointerMove}
+            onPointerUp={finishFilmDrag}
+            onPointerCancel={finishFilmDrag}
+            onWheel={onFilmWheel}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                filmRef.current?.scrollBy({
+                  left: e.key === "ArrowRight" ? 300 : -300,
+                  behavior: "smooth",
+                });
+                filmPause();
+                filmResumeLater();
+              }
+            }}
           >
             <div className="gallery-film-track">
               {GALLERY.map((photo, i) => (

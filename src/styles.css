@@ -762,13 +762,30 @@
     display: flex;
     align-items: center;
     gap: 0.9rem;
-    overflow: hidden;
+    overflow: hidden auto;
     padding: 1.75rem 0.5rem 2rem;
+    cursor: grab;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+  .gallery-film::-webkit-scrollbar {
+    display: none;
+  }
+  .gallery-film.is-grabbing {
+    cursor: grabbing;
+  }
+  /* Tự dừng chạy vô hạn khi khách đang cuộn tay để không giành quyền điều khiển */
+  .gallery-film[data-paused="true"] .gallery-film-track,
+  .gallery-film[data-manual="true"] .gallery-film-track {
+    animation-play-state: paused;
+  }
+  .gallery-film[data-manual="true"] {
+    cursor: auto;
   }
   .gallery-film-track {
     display: flex;
     gap: 0.9rem;
-    animation: filmScroll 35s linear infinite;
+    animation: filmScroll 30s linear infinite;
   }
   @keyframes filmScroll {
     from {
