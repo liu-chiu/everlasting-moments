@@ -768,7 +768,7 @@
   .gallery-film-track {
     display: flex;
     gap: 0.9rem;
-    animation: filmScroll 45s linear infinite;
+    animation: filmScroll 30s linear infinite;
   }
   @keyframes filmScroll {
     from {
