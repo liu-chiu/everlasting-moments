@@ -184,27 +184,44 @@ export function InviteCard({ guest, side }: { guest: string; side?: Side | undef
                 className="inset-3"
                 cornerClassName="size-14 opacity-60 sm:size-24"
               />
-              <Logo className="relative z-10 size-16 sm:size-20" />
-              <div className="relative z-10 space-y-3 sm:space-y-5">
-                {events.map((e) => (
+              <div className="relative z-10 flex flex-col items-center">
+                <Logo className="size-16 sm:size-20" />
+                <p className="mt-2 font-serif text-xs tracking-[0.32em] text-gold-deep sm:text-sm">
+                  {WEDDING_WEEKDAY} · {WEDDING_DATE_LABEL}
+                </p>
+              </div>
+              <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4 sm:gap-4">
+                {events.map((e, i) => (
                   <div key={e.side}>
-                    <p className="font-serif text-2xl font-medium text-gold-deep sm:text-4xl">
+                    {i > 0 && (
+                      <div
+                        className="mx-auto mb-3 flex items-center justify-center gap-2 sm:mb-4"
+                        aria-hidden
+                      >
+                        <span className="h-px w-10 bg-gold/40 sm:w-14" />
+                        <span className="size-1 rounded-full bg-gold/60" />
+                        <span className="h-px w-10 bg-gold/40 sm:w-14" />
+                      </div>
+                    )}
+                    <p className="font-serif text-xl font-medium text-gold-deep sm:text-2xl">
                       {e.time}
                     </p>
                     <p className="text-[0.6rem] font-medium uppercase tracking-[0.26em] text-wax sm:text-[0.7rem] sm:tracking-[0.34em]">
                       {e.label}
                     </p>
-                    <p className="mt-0.5 font-serif text-lg font-medium text-ocean-deep sm:mt-1 sm:text-2xl">
+                    <p className="mt-0.5 font-serif text-base font-medium text-ocean-deep sm:mt-0.5 sm:text-lg">
                       {e.venue} {e.venueLine2}
                     </p>
-                    <p className="mx-auto mt-1 max-w-[18rem] text-[0.68rem] leading-snug text-muted-foreground sm:mt-1.5 sm:max-w-[22rem] sm:text-[0.78rem] sm:leading-relaxed">
+                    <p className="mx-auto mt-1 max-w-[17rem] text-[0.68rem] leading-snug text-muted-foreground sm:max-w-[20rem] sm:text-[0.75rem]">
                       {e.address}
                     </p>
                   </div>
                 ))}
               </div>
-              <p className="relative z-10 font-serif text-sm italic text-wax-deep sm:text-base">
-                Rất mong được đón {name} trong ngày vui của chúng mình.
+              <p className="relative z-10 font-serif text-[0.8rem] italic leading-relaxed text-wax-deep sm:text-sm">
+                Rất mong được đón {name}
+                <br />
+                trong ngày vui của chúng mình.
               </p>
               <div className="card-holo absolute inset-0 opacity-40" style={holo} />
             </div>
