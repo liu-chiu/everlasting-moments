@@ -7,8 +7,10 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Film,
   LayoutGrid,
   Minus,
@@ -54,6 +56,7 @@ export function Gallery() {
   const [focused, setFocused] = useState(false);
   const [pageHidden, setPageHidden] = useState(false);
   const [inView, setInView] = useState(true);
+  const gallerySectionRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLSpanElement | null>(null);
@@ -70,7 +73,7 @@ export function Gallery() {
 
   const total = GALLERY.length;
   const currentIndex = wrapIndex(activeSlot, total);
-  const [showCollapse, setShowCollapse] = useState(false);
+  const [gridExpanded, setGridExpanded] = useState(false);
 
   const go = useCallback((delta: number) => {
     if (delta === 0) return;
@@ -324,28 +327,24 @@ export function Gallery() {
     }
   };
 
-  // Khi lướt trang trong chế độ lưới ảnh đến gần cuối thì hiện nút Thu gọn.
-  useEffect(() => {
-    if (viewMode !== "grid") {
-      setShowCollapse(false);
-      return;
-    }
-    const onScroll = () => {
-      const nearBottom = window.scrollY + window.innerHeight >= document.body.scrollHeight - 100;
-      setShowCollapse(nearBottom);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [viewMode]);
-
-  const collapseGrid = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setShowCollapse(false);
+  const toggleGridExpanded = useCallback(() => {
+    setGridExpanded((prev) => {
+      if (prev) {
+        const top = gallerySectionRef.current?.getBoundingClientRect().top ?? 0;
+        if (top < 0) {
+          gallerySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+      return !prev;
+    });
   }, []);
 
   return (
-    <section id="gallery" className="paper-grain relative overflow-hidden py-24 sm:py-32">
+    <section
+      ref={gallerySectionRef}
+      id="gallery"
+      className="paper-grain relative overflow-hidden py-24 sm:py-32"
+    >
       <div className="px-4 sm:px-6">
         <SectionHeading eyebrow="Selected moments">
           Wedding <em>Gallery</em>
@@ -376,40 +375,59 @@ export function Gallery() {
         </div>
 
         {viewMode === "grid" && (
-          <div role="region" aria-label="Album ảnh cưới — lưới ảnh" className="gallery-grid">
-            {GALLERY.map((photo, i) => (
-              <button
-                key={photo.id}
-                type="button"
-                aria-label={`Xem ảnh ${i + 1} trên ${total}`}
-                aria-current={i === currentIndex ? "true" : undefined}
-                className="gallery-grid__item"
-                style={{ aspectRatio: photo.landscape ? "4 / 3" : "3 / 4" }}
-                onClick={() => openAndSyncPhoto(i)}
-              >
-                <img
-                  src={photo.thumb}
-                  alt={photo.alt}
-                  loading="lazy"
-                  decoding="async"
-                  width={photo.landscape ? 640 : 426}
-                  height={photo.landscape ? 426 : 640}
-                  draggable={false}
-                  onLoad={(e) => {
-                    e.currentTarget.dataset["loaded"] = "true";
-                  }}
-                />
-              </button>
-            ))}
-            {showCollapse && (
-              <button
-                type="button"
-                onClick={collapseGrid}
-                aria-label="Thu gọn gallery về đầu"
-                className="gallery-collapse-btn"
-              >
-                <RotateCcw className="size-4" /> Thu gọn
-              </button>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div
+              role="region"
+              aria-label="Album ảnh cưới — lưới ảnh"
+              className="gallery-grid"
+              data-expanded={gridExpanded ? "true" : undefined}
+            >
+              {GALLERY.map((photo, i) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  aria-label={`Xem ảnh ${i + 1} trên ${total}`}
+                  aria-current={i === currentIndex ? "true" : undefined}
+                  className="gallery-grid__item"
+                  style={{ aspectRatio: photo.landscape ? "4 / 3" : "3 / 4" }}
+                  onClick={() => openAndSyncPhoto(i)}
+                >
+                  <img
+                    src={photo.thumb}
+                    alt={photo.alt}
+                    loading="lazy"
+                    decoding="async"
+                    width={photo.landscape ? 640 : 426}
+                    height={photo.landscape ? 426 : 640}
+                    draggable={false}
+                    onLoad={(e) => {
+                      e.currentTarget.dataset["loaded"] = "true";
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+            {total > 6 && (
+              <div className="mt-7 flex justify-center lg:hidden">
+                <button
+                  type="button"
+                  onClick={toggleGridExpanded}
+                  aria-expanded={gridExpanded}
+                  className="gallery-grid-toggle"
+                >
+                  {gridExpanded ? (
+                    <>
+                      <ChevronUp className="size-4" aria-hidden="true" />
+                      <span>Thu gọn</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-4" aria-hidden="true" />
+                      <span>Xem thêm</span>
+                    </>
+                  )}
+                </button>
+              </div>
             )}
           </div>
         )}
