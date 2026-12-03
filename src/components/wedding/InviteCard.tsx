@@ -45,7 +45,8 @@ export function InviteCard({ guest, side }: { guest: string; side?: Side | undef
     gesture.current.moved = 0;
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
-      gesture.current.pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      if (!a || !b) return;
+      gesture.current.pinch = Math.hypot(a.x - b.x, a.y - b.y);
       gesture.current.zoom = zoom;
     }
     setDragging(true);
@@ -57,7 +58,8 @@ export function InviteCard({ guest, side }: { guest: string; side?: Side | undef
     pointers.current.set(e.pointerId, cur);
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
-      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      if (!a || !b) return;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (gesture.current.pinch)
         setZoom(clamp((gesture.current.zoom * d) / gesture.current.pinch, MIN_ZOOM, MAX_ZOOM));
       gesture.current.moved += 10;
@@ -107,8 +109,9 @@ export function InviteCard({ guest, side }: { guest: string; side?: Side | undef
       </SectionHeading>
 
       <Reveal zoom className="mt-12 flex flex-col items-center sm:mt-14">
-        <div className="relative grid h-[min(132vw,600px)] w-full max-w-xl place-items-center [perspective:1600px] sm:h-[620px]">
-          <div className="pointer-events-none absolute inset-x-10 bottom-6 h-10 rounded-[100%] bg-night/25 blur-2xl" />
+        <div data-dragging={dragging} className="invitation-stage relative grid h-[min(132vw,600px)] w-full max-w-xl place-items-center [perspective:1600px] sm:h-[620px]">
+          <div className="invitation-shadow pointer-events-none absolute inset-x-10 bottom-6 h-10 rounded-[100%] bg-night/25 blur-2xl" />
+          <div className="invitation-float">
           <div
             role="img"
             aria-label={front ? "Mặt trước thiệp cưới" : "Mặt sau thiệp cưới"}
@@ -225,6 +228,7 @@ export function InviteCard({ guest, side }: { guest: string; side?: Side | undef
               </p>
               <div className="card-holo absolute inset-0 opacity-40" style={holo} />
             </div>
+          </div>
           </div>
         </div>
 
