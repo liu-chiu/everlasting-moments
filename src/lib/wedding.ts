@@ -275,6 +275,16 @@ export function normalizeGuestName(raw: unknown): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
+/**
+ * Shortens a guest label for the transfer note: "chị Lan và gia đình"
+ * becomes "chị Lan", dropping any "và ..." tail (family, spouse...) so the
+ * note stays personal and short.
+ */
+export function guestNoteName(raw: unknown): string {
+  const clean = normalizeGuestName(raw);
+  return clean.replace(/\s+[vV][àa]\s+.*/u, "").trim();
+}
+
 export function normalizeSide(raw: unknown): Side | undefined {
   return raw === "bride" || raw === "groom" ? raw : undefined;
 }
@@ -340,7 +350,12 @@ export function vietQrUrl(
     // Some bank apps (notably Techcombank) lock the transfer note to the
     // embedded addInfo, so offer a variant without it and let guests type
     // their own greeting instead.
-    params.set("addInfo", `${guest ? guest + " - " : ""}Mung cuoi Ngoc Lan Van Chung`);
+    const name = guestNoteName(guest);
+    const query = `${name ? name + " - " : ""}Mung cuoi Ngoc Lan Van Chung`;
+    // Build the query by hand with encodeURIComponent: vietqr.io does not
+    // decode "+", so URLSearchParams' space encoding garbled the guest name.
+    const info = encodeURIComponent(query).replaceAll("%20", "%2B").replaceAll("%2B", " ");
+    return `https://img.vietqr.io/image/${bankCode}-${account}-compact2.png?accountName=${encodeURIComponent(holder).replaceAll("%20", "+")}&addInfo=${info}`;
   }
   return `https://img.vietqr.io/image/${bankCode}-${account}-compact2.png?${params.toString()}`;
 }

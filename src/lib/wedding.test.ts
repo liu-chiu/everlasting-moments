@@ -7,10 +7,12 @@ import {
   EVENTS,
   eventsForSide,
   getCountdown,
+  guestNoteName,
   monthGrid,
   normalizeGuestName,
   normalizeSide,
   outlookCalendarUrl,
+  vietQrUrl,
   WEDDING_DATE,
 } from "./wedding";
 
@@ -33,6 +35,18 @@ describe("wedding rules", () => {
     expect(normalizeGuestName("  chị   Phương ")).toBe("chị Phương");
     expect(normalizeGuestName(undefined)).toBe("");
     expect(normalizeSide("hacker")).toBeUndefined();
+  });
+
+  it("drops the family tail from the guest name for the transfer note", () => {
+    expect(guestNoteName("bạn Lan và gia đình")).toBe("bạn Lan");
+    expect(guestNoteName("anh Minh và vợ"))?.toBe("anh Minh");
+    expect(guestNoteName("chị Phương")).toBe("chị Phương");
+  });
+
+  it("builds the VietQR url with an encoded transfer note", () => {
+    const url = vietQrUrl("970415", "123", "Nguyen Van Chung", "bạn Lan và gia đình");
+    expect(url).toContain("addInfo=b%E1%BA%A1n Lan - Mung cuoi Ngoc Lan Van Chung");
+    expect(url).toContain("accountName=Nguyen+Van+Chung");
   });
 
   it("builds a personal guest link", () => {
@@ -75,9 +89,11 @@ describe("wedding rules", () => {
     expect(c.cards[0]?.items[0]?.[1]).toBe("7:00 sáng ngày 12/12/2026");
   });
 
-  it("guests on the groom's bus see the 15:00 pickup at Cát Linh", () => {
+  it("guests on the groom's bus see the 16:00 pickup at Giang Văn Minh", () => {
     const c = confirmationFor("Sẽ tham dự", "Đi cùng xe đoàn về nhà trai");
-    expect(c.cards[0]?.items[1]?.[1]).toBe("11 A Cát Linh, Ô Chợ Dừa, Hà Nội");
+    expect(c.cards[0]?.items[1]?.[1]).toBe(
+      "Capital Building, Ngõ 36 Giang Văn Minh, Ba Đình, Hà Nội",
+    );
   });
 
   it("guests travelling on their own see contacts and both parties", () => {
