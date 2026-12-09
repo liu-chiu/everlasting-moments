@@ -6,6 +6,9 @@ const querySchema = z
   .object({
     side: z.enum(["bride", "groom"]),
     to: z.string().max(120).optional(),
+    // "1" serves the QR without embedded transfer note so apps like
+    // Techcombank let the guest type their own greeting.
+    free: z.enum(["1"]).optional(),
   })
   .strict();
 
@@ -21,9 +24,12 @@ export const Route = createFileRoute("/api/public/gift-qr")({
         if (!gift) return new Response("Không tìm thấy mã QR", { status: 404 });
         const guest = normalizeGuestName(parsed.data.to);
         try {
-          const upstream = await fetch(vietQrUrl(gift.bankCode, gift.account, gift.holder, guest), {
-            signal: AbortSignal.timeout(12000),
-          });
+          const upstream = await fetch(
+            vietQrUrl(gift.bankCode, gift.account, gift.holder, guest, parsed.data.free !== "1"),
+            {
+              signal: AbortSignal.timeout(12000),
+            },
+          );
           if (!upstream.ok || !upstream.body)
             return new Response("Chưa tải được mã QR", { status: 502 });
           return new Response(upstream.body, {

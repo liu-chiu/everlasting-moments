@@ -79,9 +79,14 @@ function GiftBox({ gift, guest }: { gift: (typeof GIFTS)[number]; guest: string 
   const [preparing, setPreparing] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const qr = vietQrUrl(gift.bankCode, gift.account, gift.holder, guest);
-  const downloadUrl = `/api/public/gift-qr?${new URLSearchParams({ side: gift.side, ...(guest ? { to: guest } : {}) })}`;
-  const filename = `ma-qr-mung-cuoi-${gift.side === "bride" ? "co-dau" : "chu-re"}.png`;
+  const [freeNote, setFreeNote] = useState(false);
+  const qr = vietQrUrl(gift.bankCode, gift.account, gift.holder, guest, !freeNote);
+  const downloadUrl = `/api/public/gift-qr?${new URLSearchParams({
+    side: gift.side,
+    ...(guest ? { to: guest } : {}),
+    ...(freeNote ? { free: "1" } : {}),
+  })}`;
+  const filename = `ma-qr-mung-cuoi-${gift.side === "bride" ? "co-dau" : "chu-re"}${freeNote ? "-tu-go-loi-chuc" : ""}.png`;
 
   useEffect(() => {
     if (!open || png) return;
@@ -104,6 +109,13 @@ function GiftBox({ gift, guest }: { gift: (typeof GIFTS)[number]; guest: string 
       cancelled = true;
     };
   }, [attempt, downloadUrl, open, png]);
+
+  const toggleFreeNote = () => {
+    setFreeNote((value) => !value);
+    setPng(null);
+    setDownloadError(false);
+    setAttempt((value) => value + 1);
+  };
 
   const copy = async () => {
     try {
@@ -197,6 +209,16 @@ function GiftBox({ gift, guest }: { gift: (typeof GIFTS)[number]; guest: string 
             height={300}
             className="mx-auto mt-4 aspect-square w-full max-w-[15rem] rounded-2xl bg-muted object-contain"
           />
+          <button
+            type="button"
+            onClick={toggleFreeNote}
+            className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold/40 px-3 py-1.5 text-[11px] text-muted-foreground transition hover:border-gold hover:text-gold-deep"
+            aria-pressed={freeNote}
+          >
+            {freeNote
+              ? "Nội dung đang để trống — bạn có thể tự nhập lời nhắn"
+              : "App Techcombank không sửa được nội dung? Bấm để tạo QR và nhập vào lời nhắn của bạn"}
+          </button>
           <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
             <button
               type="button"

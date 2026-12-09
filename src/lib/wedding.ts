@@ -172,7 +172,10 @@ export const TRAVEL: Record<Side, InfoCard> = {
       ["Số điện thoại lái xe", "0947610505", "phone"],
       ["Cô dâu", COUPLE.bride.display],
       ["Số điện thoại cô dâu", "0325022345", "phone"],
-      ["Note", "Anh chị em có thể gửi xe tại hầm Tòa nhà Capital Building, sau đó xe sẽ đón tại chân tòa nhà."],
+      [
+        "Note",
+        "Anh chị em có thể gửi xe tại hầm Tòa nhà Capital Building, sau đó xe sẽ đón tại chân tòa nhà.",
+      ],
     ],
   },
   groom: {
@@ -185,7 +188,10 @@ export const TRAVEL: Record<Side, InfoCard> = {
       ["Số điện thoại trưởng đoàn", "0978957979", "phone"],
       ["Chú rể", COUPLE.groom.display],
       ["Số điện thoại chú rể", "0376147556", "phone"],
-      ["Note", "Anh chị em có thể gửi xe tại hầm Tòa nhà Capital Building, sau đó xe sẽ đón tại chân tòa nhà."],
+      [
+        "Note",
+        "Anh chị em có thể gửi xe tại hầm Tòa nhà Capital Building, sau đó xe sẽ đón tại chân tòa nhà.",
+      ],
     ],
   },
 };
@@ -322,9 +328,20 @@ export function outlookCalendarUrl(e: WeddingEvent) {
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
 }
 
-export function vietQrUrl(bankCode: string, account: string, holder: string, guest: string) {
-  const info = `${guest ? guest + " - " : ""}Mung cuoi Ngoc Lan Van Chung`;
-  const params = new URLSearchParams({ addInfo: info, accountName: holder });
+export function vietQrUrl(
+  bankCode: string,
+  account: string,
+  holder: string,
+  guest: string,
+  withInfo = true,
+) {
+  const params = new URLSearchParams({ accountName: holder });
+  if (withInfo) {
+    // Some bank apps (notably Techcombank) lock the transfer note to the
+    // embedded addInfo, so offer a variant without it and let guests type
+    // their own greeting instead.
+    params.set("addInfo", `${guest ? guest + " - " : ""}Mung cuoi Ngoc Lan Van Chung`);
+  }
   return `https://img.vietqr.io/image/${bankCode}-${account}-compact2.png?${params.toString()}`;
 }
 
