@@ -79,7 +79,10 @@ function GiftBox({ gift, guest }: { gift: (typeof GIFTS)[number]; guest: string 
   const [preparing, setPreparing] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [freeNote, setFreeNote] = useState(false);
+  // Default to the note-free QR: bank apps like Techcombank lock the note to
+  // the embedded addInfo, so guests type their own greeting. The embedded-note
+  // variant stays one tap away for a scan-and-send flow.
+  const [freeNote, setFreeNote] = useState(true);
   const qr = vietQrUrl(gift.bankCode, gift.account, gift.holder, guest, !freeNote);
   const downloadUrl = `/api/public/gift-qr?${new URLSearchParams({
     side: gift.side,
@@ -216,8 +219,8 @@ function GiftBox({ gift, guest }: { gift: (typeof GIFTS)[number]; guest: string 
             aria-pressed={freeNote}
           >
             {freeNote
-              ? "Nội dung đang để trống — bạn có thể tự nhập lời nhắn"
-              : "App Techcombank không sửa được nội dung? Bấm để tạo QR và nhập vào lời nhắn của bạn"}
+              ? "Nhập lời nhắn của bạn sau khi quét nha. Chạm nếu muốn có sẵn nội dung"
+              : "Đã có sẵn lời nhắn khi quét. Chạm nếu muốn tự viết lời của riêng mình"}
           </button>
           <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
             <button
