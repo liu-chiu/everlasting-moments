@@ -183,7 +183,7 @@ export const TRAVEL: Record<Side, InfoCard> = {
     items: [
       ["Thời gian đoàn di chuyển", "15:30 chiều ngày 12/12/2026"],
       ["Địa điểm đón khách", "Capital Building, Ngõ 36 Giang Văn Minh, Ba Đình, Hà Nội"],
-      ["Biển số xe", "Updating"],
+      ["Biển số xe", "29K - 090.57"],
       ["Trưởng đoàn", "chị Hạnh"],
       ["Số điện thoại trưởng đoàn", "0978957979", "phone"],
       ["Chú rể", COUPLE.groom.display],
