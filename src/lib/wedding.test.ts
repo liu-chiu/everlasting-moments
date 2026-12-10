@@ -89,7 +89,7 @@ describe("wedding rules", () => {
     expect(c.cards[0]?.items[0]?.[1]).toBe("7:00 sáng ngày 12/12/2026");
   });
 
-  it("guests on the groom's bus see the 16:00 pickup at Giang Văn Minh", () => {
+  it("guests on the groom's bus see the 15:30 pickup at Giang Văn Minh", () => {
     const c = confirmationFor("Sẽ tham dự", "Đi cùng xe đoàn về nhà trai");
     expect(c.cards[0]?.items[1]?.[1]).toBe(
       "Capital Building, Ngõ 36 Giang Văn Minh, Ba Đình, Hà Nội",
